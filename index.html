@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171715">
+  <title>Streetwear — 3D-слайдер</title>
+  <link rel="stylesheet" href="css/slider.css">
+</head>
+<body>
+  <main class="hero" aria-label="Слайдер одежды">
+    <div class="wall" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+    <header class="topline"><span>КОЛЛЕКЦИЯ / 01</span><span>STREET / FORM</span></header>
+    <div class="rail" aria-hidden="true"></div>
+    <canvas id="scene" aria-label="Одежда на вешалках. Перетаскивайте, чтобы переключить вещи."></canvas>
+    <div id="fallback" class="fallback" hidden><img id="fallback-image" src="content/slides/hoodie/hoodie.png" alt=""></div>
+    <div class="caption"><span class="eyebrow">НА КАЖДЫЙ ДЕНЬ / 001—004</span><h1>СВОЙ<br>РИТМ.</h1><p>Одежда для города и движения.</p></div>
+    <div class="bottom"><div class="product"><span class="eyebrow">ВЫБРАННАЯ МОДЕЛЬ</span><strong id="product-name" aria-live="polite">ХУДИ</strong></div><div class="navigation"><span id="counter">01 / 04</span><button id="previous" aria-label="Предыдущая вещь">←</button><button id="next" aria-label="Следующая вещь">→</button></div></div>
+    <p class="hint">ЛИСТАЙТЕ ИЛИ ПЕРЕТАСКИВАЙТЕ <span>↗</span></p>
+  </main>
+  <script src="js/content.js"></script>
+  <script src="js/slider.js"></script>
+</body>
+</html>
