@@ -117,35 +117,40 @@ function contentPath(path) {
 }
 const itemAt = index => slides[slideIndexAt(index)].id;
 const nextIndex = (index, direction) => index + Math.sign(direction);
-const snapDrag = offset => Math.abs(offset) < .11 ? 0 : Math.sign(offset) * Math.max(1, Math.round(Math.abs(offset)));
+const snapDrag = offset => Math.abs(offset) < .11 ? 0 : Math.sign(offset);
 
 function createWheelNavigator() {
   let lastTime = -Infinity;
-  let lastSwitch = -Infinity;
   let accumulated = 0;
+  let gestureSwitched = false;
+  let previousMovement = 0;
   return event => {
     if (event.ctrlKey || event.metaKey) return { handled: false, direction: 0 };
-    const horizontal = Math.abs(event.deltaX) > Math.abs(event.deltaY);
-    const mouseWheel = event.deltaMode !== 0 || (Number.isInteger(event.deltaY) && Math.abs(event.deltaY) >= 40);
-    if (!horizontal && !event.shiftKey && !mouseWheel) return { handled: false, direction: 0 };
-    const delta = horizontal ? event.deltaX : event.deltaY;
+    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return { handled: false, direction: 0 };
+    const delta = event.deltaX;
     if (!delta) return { handled: false, direction: 0 };
+    if (event.deltaMode !== 0) return { handled: true, direction: Math.sign(delta) };
     if (event.timeStamp - lastTime > 180) {
       accumulated = 0;
+      gestureSwitched = false;
+      previousMovement = 0;
     }
     lastTime = event.timeStamp;
     const movement = delta * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 800 : 1);
-    if (event.timeStamp - lastSwitch < 300) {
-      accumulated = 0;
-      return { handled: true, direction: 0 };
+    if (gestureSwitched) {
+      const newImpulse = previousMovement && (Math.sign(movement) !== Math.sign(previousMovement) ||
+        (Math.abs(previousMovement) < 20 && Math.abs(movement) > Math.abs(previousMovement) * 3));
+      previousMovement = movement;
+      if (!newImpulse) return { handled: true, direction: 0 };
+      gestureSwitched = false;
     }
+    previousMovement = movement;
     if (Math.sign(movement) !== Math.sign(accumulated)) accumulated = 0;
     accumulated += movement;
-    const threshold = horizontal ? 100 : 30;
-    if (Math.abs(accumulated) >= threshold) {
+    if (Math.abs(accumulated) >= 100) {
       const direction = Math.sign(accumulated);
       accumulated = 0;
-      lastSwitch = event.timeStamp;
+      gestureSwitched = true;
       return { handled: true, direction };
     }
     return { handled: true, direction: 0 };
@@ -236,7 +241,7 @@ function attachPointerControls(surface) {
       drag.horizontal = Math.abs(dx) > Math.abs(dy);
     }
     if (drag.horizontal) {
-      dragOffset = -dx / Math.max(140, surface.clientWidth * .18);
+      dragOffset = clamp(-dx / Math.max(140, surface.clientWidth * .18), -1, 1);
       requestDraw();
     }
   });

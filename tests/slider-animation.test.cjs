@@ -79,6 +79,45 @@ test('keyboard, wheel and drag wake the scene and update selection', async () =>
   app.settle(); assert.equal(app.pending, 0);
 });
 
+test('trackpad inertia does not advance again, but a new impulse works immediately', async () => {
+  const app = setup(); await ready();
+  for (const [timeStamp, deltaX] of [[1000, 120], [1010, 70], [1020, 30], [1030, 8]]) {
+    app.emit('.hero:wheel', { deltaX, deltaY: 0, deltaMode: 0, timeStamp });
+  }
+  assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
+  app.emit('.hero:wheel', { deltaX: 120, deltaY: 0, deltaMode: 0, timeStamp: 1040 });
+  assert.equal(app.elements['#product-name'].textContent, 'ТОЛСТОВКА НА МОЛНИИ');
+});
+
+test('a long drag moves only one slide and another drag works immediately', async () => {
+  const app = setup(); await ready();
+  for (const pointerId of [1, 2]) {
+    app.emit('#scene:pointerdown', { isPrimary: true, button: 0, pointerId, clientX: 500, clientY: 300 });
+    app.emit('#scene:pointermove', { pointerId, clientX: 0, clientY: 300 });
+    app.emit('#scene:pointerup', { pointerId, pointerType: 'touch', clientX: 0, clientY: 300 });
+    assert.equal(app.elements['#product-name'].textContent, pointerId === 1 ? 'СВИТШОТ' : 'ТОЛСТОВКА НА МОЛНИИ');
+  }
+});
+
+test('horizontal wheel steps work in both directions without a delay', async () => {
+  const app = setup(); await ready();
+  app.emit('.hero:wheel', { deltaX: 3, deltaY: 0, deltaMode: 1, timeStamp: 1000 });
+  assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
+  app.emit('.hero:wheel', { deltaX: -3, deltaY: 0, deltaMode: 1, timeStamp: 1050 });
+  assert.equal(app.elements['#product-name'].textContent, 'ХУДИ');
+});
+
+test('vertical wheel movement does not switch slides or block scrolling', async () => {
+  const app = setup(); await ready();
+  app.emit('#next:click');
+  for (const deltaY of [-120, 120]) {
+    let prevented = false;
+    app.emit('.hero:wheel', { deltaX: 0, deltaY, deltaMode: 0, timeStamp: 1000, preventDefault() { prevented = true; } });
+    assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
+    assert.equal(prevented, false);
+  }
+});
+
 test('reduced motion redraws once for a selection', async () => {
   const app = setup(); await ready(); app.settle();
   app.media.matches = true; app.emit('media:change'); app.settle();
