@@ -176,6 +176,7 @@ let drag = null;
 let dragOffset = 0;
 let pointer = null;
 let requestDraw = () => {};
+let selectionChanged = () => {};
 
 function select(nextSelected) {
   selected = nextSelected;
@@ -185,6 +186,7 @@ function select(nextSelected) {
   document.querySelector('#product-name').textContent = name;
   document.querySelector('#counter').textContent = `${format(index + 1)} / ${format(slides.length)}`;
   document.querySelector('#fallback-image').src = contentPath(`slides/${id}/${id}.webp`);
+  selectionChanged();
   requestDraw();
 }
 
@@ -450,9 +452,8 @@ async function start() {
   gl.useProgram(program);
   const uniforms = ['viewport', 'anchor', 'hook', 'dimensions', 'yaw', 'roll', 'flex', 'shade', 'opacity', 'railProfile'];
   const loc = Object.fromEntries(uniforms.map(name => [name, gl.getUniformLocation(program, name)]));
-  const items = Object.fromEntries(await Promise.all(
-    slides.map(async slide => [slide.id, await loadItem(gl, slide)])
-  ));
+  const items = Object.create(null);
+  const remaining = new Set(slides.map(slide => slide.id));
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.uniform1i(gl.getUniformLocation(program, 'photo'), 0);
@@ -468,6 +469,25 @@ async function start() {
   let railCenter;
   let viewWidth;
   let viewHeight;
+
+  selectionChanged = () => {
+    fallback.hidden = !contextLost && Boolean(items[itemAt(selected)]);
+  };
+
+  async function loadNext() {
+    if (contextLost || !remaining.size) return;
+    const preferred = itemAt(selected);
+    const id = remaining.has(preferred) ? preferred : remaining.values().next().value;
+    remaining.delete(id);
+    try {
+      items[id] = await loadItem(gl, slides.find(slide => slide.id === id));
+    } catch (error) {
+      console.error(`Не удалось подготовить ${id}:`, error);
+    }
+    if (contextLost) return;
+    requestDraw();
+    if (remaining.size) setTimeout(loadNext, 0);
+  }
 
   requestDraw = () => {
     if (frame == null && !document.hidden && !contextLost) {
@@ -525,6 +545,7 @@ async function start() {
       if (distance < -1.05) continue;
       currentItems.add(index);
       const item = items[itemAt(index)];
+      if (!item) continue;
       const far = Math.max(0, distance);
       const fraction = distance < 0
         ? .43 + distance * (mobile ? 1.05 : .95)
@@ -579,6 +600,7 @@ async function start() {
     for (const index of motion.keys()) {
       if (!currentItems.has(index)) motion.delete(index);
     }
+    selectionChanged();
     if (moving) frame = requestAnimationFrame(draw);
   }
 
@@ -602,6 +624,7 @@ async function start() {
     canvas.hidden = true;
     fallback.hidden = false;
   });
+  loadNext();
 }
 
 start().catch(error => {

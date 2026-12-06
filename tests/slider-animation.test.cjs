@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
-function setup() {
+function setup(options = {}) {
   const listeners = new Map();
   const on = (name, fn) => { const all = listeners.get(name) || []; all.push(fn); listeners.set(name, all); };
   const emit = (name, event = {}) => (listeners.get(name) || []).forEach(fn => fn({ type: name.split(':').pop(), preventDefault() {}, ...event }));
@@ -19,7 +19,8 @@ function setup() {
   const elements = Object.fromEntries(['#scene', '.rail', '#fallback', '#fallback-image', '#product-name', '#counter', '#previous', '#next', '.hero'].map(name => [name, element(name)]));
   const document = { hidden: false, querySelector: name => elements[name], addEventListener: (type, fn) => on(`document:${type}`, fn) };
   const media = { matches: false, addEventListener: (type, fn) => on(`media:${type}`, fn) };
-  const context = { document, matchMedia: () => media, devicePixelRatio: 1, console, Map, Set, Math, Object, String, Float32Array, Uint32Array, Uint16Array, Uint8Array,
+  const context = { document, matchMedia: () => media, devicePixelRatio: 1, console: options.console || console, Map, Set, Math, Object, String, Float32Array, Uint32Array, Uint16Array, Uint8Array,
+    setTimeout, fakeLoadItem: options.loadItem || (async () => ({ vao: {}, count: 6, photo: {}, mask: {}, aspect: 1, hook: [.5, .1], silhouette: { span: 1, width: 1, height: 1, data: [0, 0, 0, 255] } })),
     SLIDER_CONTENT: {}, location: { protocol: 'file:' }, getComputedStyle: () => ({ transform: 'none', height: '7', left: '0', top: '100' }),
     DOMMatrix: class { constructor() { this.a = 1; this.b = 0; } },
     requestAnimationFrame: fn => { pending.set(++id, fn); return id; }, cancelAnimationFrame: key => pending.delete(key),
@@ -28,7 +29,7 @@ function setup() {
   };
   context.window = context;
   let source = fs.readFileSync('js/slider.js', 'utf8');
-  source = source.replace(/async function loadItem\(gl, \{ id, hook \}\) \{[\s\S]*?\n\}\n\nfunction hoveredPhotoU/, `async function loadItem() { return { vao: {}, count: 6, photo: {}, mask: {}, aspect: 1, hook: [.5, .1], silhouette: { span: 1, width: 1, height: 1, data: [0, 0, 0, 255] } }; }\n\nfunction hoveredPhotoU`);
+  source = source.replace(/async function loadItem\(gl, \{ id, hook \}\) \{[\s\S]*?\n\}\n\nfunction hoveredPhotoU/, `async function loadItem(gl, slide) { return fakeLoadItem(slide); }\n\nfunction hoveredPhotoU`);
   vm.runInNewContext(source, context);
   return { document, elements, media, emit, get pending() { return pending.size; }, get draws() { return draws; },
     step() { const current = [...pending.values()]; pending.clear(); time += 16.67; current.forEach(fn => fn(time)); },
@@ -84,4 +85,40 @@ test('reduced motion redraws once for a selection', async () => {
   app.emit('#next:click'); assert.equal(app.pending, 1);
   app.step(); assert.equal(app.pending, 0);
   assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
+});
+
+test('first item draws without waiting for other items, and selection prioritizes loading', async () => {
+  const loads = [];
+  const item = { vao: {}, count: 6, photo: {}, mask: {}, aspect: 1, hook: [.5, .1], silhouette: { span: 1, width: 1, height: 1, data: [0, 0, 0, 255] } };
+  const app = setup({ console: { error() {} }, loadItem: slide => new Promise((resolve, reject) => loads.push({ id: slide.id, resolve, reject })) });
+  await ready();
+  assert.deepEqual(loads.map(x => x.id), ['hoodie']);
+  loads[0].resolve(item); await ready();
+  app.step(); assert.ok(app.draws > 0, 'first item should render before other items finish');
+  assert.equal(app.elements['#fallback'].hidden, true);
+  app.emit('#next:click');
+  app.step();
+  assert.equal(app.elements['#fallback'].hidden, false, 'selected unloaded item should use photo');
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(loads[1].id, 'crewneck');
+  loads[1].reject(new Error('missing item')); await ready();
+  app.step();
+  assert.equal(app.elements['#fallback'].hidden, false, 'failed item should keep photo');
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.ok(loads.length >= 3, 'other items should continue loading after failure');
+});
+
+test('selection during startup keeps its own photo and loads before other queued items', async () => {
+  const loads = [];
+  const item = { vao: {}, count: 6, photo: {}, mask: {}, aspect: 1, hook: [.5, .1], silhouette: { span: 1, width: 1, height: 1, data: [0, 0, 0, 255] } };
+  const app = setup({ loadItem: slide => new Promise(resolve => loads.push({ id: slide.id, resolve })) });
+  app.emit('#next:click'); app.emit('#next:click');
+  assert.equal(app.elements['#product-name'].textContent, 'ТОЛСТОВКА НА МОЛНИИ');
+  assert.equal(app.elements['#fallback'].hidden, false);
+  loads[0].resolve(item); await ready(); app.step();
+  assert.equal(app.elements['#fallback'].hidden, false);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(loads[1].id, 'zip-up');
+  loads[1].resolve(item); await ready(); app.step();
+  assert.equal(app.elements['#fallback'].hidden, true);
 });
