@@ -172,6 +172,7 @@ let position = 0;
 let drag = null;
 let dragOffset = 0;
 let pointer = null;
+let requestDraw = () => {};
 
 function select(nextSelected) {
   selected = nextSelected;
@@ -181,6 +182,7 @@ function select(nextSelected) {
   document.querySelector('#product-name').textContent = name;
   document.querySelector('#counter').textContent = `${format(index + 1)} / ${format(slides.length)}`;
   document.querySelector('#fallback-image').src = SLIDER_CONTENT[`slides/${id}/${id}.png`];
+  requestDraw();
 }
 
 function change(direction) {
@@ -208,12 +210,16 @@ canvas.addEventListener('pointerdown', event => {
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: null };
   dragOffset = 0;
   pointer = null;
+  requestDraw();
   canvas.setPointerCapture(event.pointerId);
 });
 
 canvas.addEventListener('pointermove', event => {
   if (!drag) {
-    if (event.pointerType === 'mouse') pointer = { x: event.clientX, y: event.clientY };
+    if (event.pointerType === 'mouse') {
+      pointer = { x: event.clientX, y: event.clientY };
+      requestDraw();
+    }
     return;
   }
 
@@ -225,6 +231,7 @@ canvas.addEventListener('pointermove', event => {
   }
   if (drag.horizontal) {
     dragOffset = -dx / Math.max(140, canvas.clientWidth * .18);
+    requestDraw();
   }
 });
 
@@ -236,12 +243,13 @@ function endDrag(event) {
   }
   drag = null;
   dragOffset = 0;
+  requestDraw();
 }
 
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 canvas.addEventListener('lostpointercapture', endDrag);
-canvas.addEventListener('pointerleave', () => { pointer = null; });
+canvas.addEventListener('pointerleave', () => { pointer = null; requestDraw(); });
 
 const vertex = `#version 300 es
 layout(location = 0) in vec3 point;
@@ -450,6 +458,7 @@ async function start() {
   const motion = new Map();
   let timeBefore;
   let frame;
+  let contextLost = false;
   let pace = 0;
   let slope;
   let railLeft;
@@ -457,11 +466,18 @@ async function start() {
   let viewWidth;
   let viewHeight;
 
+  requestDraw = () => {
+    if (frame == null && !document.hidden && !contextLost) {
+      timeBefore = undefined;
+      frame = requestAnimationFrame(draw);
+    }
+  };
+
   function draw(time) {
+    frame = undefined;
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h) {
-      frame = requestAnimationFrame(draw);
       return;
     }
 
@@ -499,6 +515,7 @@ async function start() {
     pace += (velocity - pace) * (1 - Math.exp(-dt * 10));
     const box = pointer && !drag && !reduced ? canvas.getBoundingClientRect() : null;
     const currentItems = new Set();
+    let moving = !reduced && (Math.abs(target - position) > .0001 || Math.abs(pace) > .001);
 
     for (let index = Math.floor(position) + 9; index >= Math.floor(position) - 1; index--) {
       const distance = index - position;
@@ -525,7 +542,9 @@ async function start() {
       } else {
         const pointerU = box && index === selected && Math.abs(distance) < .22
           ? hoveredPhotoU(item, geometry, box, state.roll.value) : null;
+        const previousHoverYaw = state.hoverYaw;
         state.hoverYaw = stepHoverYaw(state.hoverYaw, pointerU ?? .5, dt);
+        if (Math.abs(state.hoverYaw - previousHoverYaw) > .00001) moving = true;
         // The hanger reacts to acceleration and braking. Fabric follows with a softer spring.
         const impulse = clamp((velocity - pace) * .075 + pace * .021, -.23, .23);
         const influence = scale * (.94 + .06 * Math.cos(index * 2));
@@ -533,6 +552,9 @@ async function start() {
           stepSpring(state.roll, -impulse * influence, 72, 7.5, dt / 3);
           stepSpring(state.flex, -state.roll.value * .37, 53, 6, dt / 3);
           stepSpring(state.turn, impulse * influence * .75, 64, 9, dt / 3);
+        }
+        for (const control of [state.roll, state.flex, state.turn]) {
+          if (Math.abs(control.value) > .0001 || Math.abs(control.speed) > .001) moving = true;
         }
       }
 
@@ -554,12 +576,25 @@ async function start() {
     for (const index of motion.keys()) {
       if (!currentItems.has(index)) motion.delete(index);
     }
-    frame = requestAnimationFrame(draw);
+    if (moving) frame = requestAnimationFrame(draw);
   }
 
-  frame = requestAnimationFrame(draw);
+  const resizeObserver = new ResizeObserver(requestDraw);
+  resizeObserver.observe(canvas);
+  window.addEventListener('resize', requestDraw);
+  reducedMotion.addEventListener('change', requestDraw);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = undefined;
+    } else {
+      requestDraw();
+    }
+  });
+  requestDraw();
   canvas.addEventListener('webglcontextlost', event => {
     event.preventDefault();
+    contextLost = true;
     cancelAnimationFrame(frame);
     canvas.hidden = true;
     fallback.hidden = false;

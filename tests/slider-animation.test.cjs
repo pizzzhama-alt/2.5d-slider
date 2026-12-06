@@ -1,0 +1,87 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+function setup() {
+  const listeners = new Map();
+  const on = (name, fn) => { const all = listeners.get(name) || []; all.push(fn); listeners.set(name, all); };
+  const emit = (name, event = {}) => (listeners.get(name) || []).forEach(fn => fn({ type: name.split(':').pop(), preventDefault() {}, ...event }));
+  let pending = new Map(), id = 0, time = 0, draws = 0;
+  const gl = new Proxy({}, { get: (_, key) => {
+    if (key === 'getShaderParameter' || key === 'getProgramParameter') return () => true;
+    if (key === 'drawElements') return () => { draws++; };
+    return () => ({});
+  }});
+  function element(name) { return { clientWidth: 1000, clientHeight: 700, hidden: false, textContent: '', style: {},
+    addEventListener(type, fn) { on(`${name}:${type}`, fn); }, setPointerCapture() {},
+    getBoundingClientRect() { return { left: 0, top: 0 }; }, getContext() { return gl; } }; }
+  const elements = Object.fromEntries(['#scene', '.rail', '#fallback', '#fallback-image', '#product-name', '#counter', '#previous', '#next', '.hero'].map(name => [name, element(name)]));
+  const document = { hidden: false, querySelector: name => elements[name], addEventListener: (type, fn) => on(`document:${type}`, fn) };
+  const media = { matches: false, addEventListener: (type, fn) => on(`media:${type}`, fn) };
+  const context = { document, matchMedia: () => media, devicePixelRatio: 1, console, Map, Set, Math, Object, String, Float32Array, Uint32Array, Uint16Array, Uint8Array,
+    SLIDER_CONTENT: {}, getComputedStyle: () => ({ transform: 'none', height: '7', left: '0', top: '100' }),
+    DOMMatrix: class { constructor() { this.a = 1; this.b = 0; } },
+    requestAnimationFrame: fn => { pending.set(++id, fn); return id; }, cancelAnimationFrame: key => pending.delete(key),
+    addEventListener: (type, fn) => on(`window:${type}`, fn),
+    ResizeObserver: class { constructor(fn) { on('resizeobserver', fn); } observe() {} },
+  };
+  context.window = context;
+  let source = fs.readFileSync('js/slider.js', 'utf8');
+  source = source.replace(/async function loadItem\(gl, \{ id, hook \}\) \{[\s\S]*?\n\}\n\nfunction hoveredPhotoU/, `async function loadItem() { return { vao: {}, count: 6, photo: {}, mask: {}, aspect: 1, hook: [.5, .1], silhouette: { span: 1, width: 1, height: 1, data: [0, 0, 0, 255] } }; }\n\nfunction hoveredPhotoU`);
+  vm.runInNewContext(source, context);
+  return { document, elements, media, emit, get pending() { return pending.size; }, get draws() { return draws; },
+    step() { const current = [...pending.values()]; pending.clear(); time += 16.67; current.forEach(fn => fn(time)); },
+    settle() { for (let i = 0; i < 1000 && pending.size; i++) this.step(); } };
+}
+const ready = () => new Promise(resolve => setImmediate(resolve));
+
+test('idle stops drawing and navigation wakes then settles', async () => {
+  const app = setup(); await ready(); app.settle();
+  assert.equal(app.pending, 0, 'idle scene must not schedule another frame');
+  const before = app.draws;
+  app.emit('#next:click');
+  assert.equal(app.pending, 1, 'navigation must wake the scene');
+  app.settle();
+  assert.ok(app.draws > before);
+  assert.equal(app.pending, 0, 'scene must settle after navigation');
+});
+
+test('pointer, resizing, motion setting and visibility wake a settled scene', async () => {
+  const app = setup(); await ready(); app.settle();
+  for (const [name, event] of [
+    ['#scene:pointermove', { pointerType: 'mouse', clientX: 450, clientY: 400 }],
+    ['#scene:pointerleave', {}], ['resizeobserver', {}], ['media:change', {}]
+  ]) {
+    app.emit(name, event); assert.equal(app.pending, 1, `${name} must wake the scene`); app.settle();
+  }
+  app.emit('#previous:click');
+  app.document.hidden = true; app.emit('document:visibilitychange');
+  assert.equal(app.pending, 0, 'hidden page must cancel pending frame');
+  app.document.hidden = false; app.emit('document:visibilitychange');
+  assert.equal(app.pending, 1, 'visible page must redraw'); app.settle();
+});
+
+test('keyboard, wheel and drag wake the scene and update selection', async () => {
+  const app = setup(); await ready(); app.settle();
+  app.emit('document:keydown', { key: 'ArrowRight' });
+  assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
+  assert.equal(app.pending, 1); app.settle();
+  app.emit('.hero:wheel', { deltaX: 120, deltaY: 0, deltaMode: 0, timeStamp: 1000 });
+  assert.equal(app.elements['#product-name'].textContent, 'ТОЛСТОВКА НА МОЛНИИ');
+  assert.equal(app.pending, 1); app.settle();
+  app.emit('#scene:pointerdown', { isPrimary: true, button: 0, pointerId: 1, clientX: 500, clientY: 300 });
+  app.emit('#scene:pointermove', { pointerId: 1, clientX: 250, clientY: 300 });
+  assert.equal(app.pending, 1);
+  app.emit('#scene:pointerup', { pointerId: 1, pointerType: 'touch', clientX: 250, clientY: 300 });
+  assert.equal(app.elements['#product-name'].textContent, 'БОМБЕР');
+  app.settle(); assert.equal(app.pending, 0);
+});
+
+test('reduced motion redraws once for a selection', async () => {
+  const app = setup(); await ready(); app.settle();
+  app.media.matches = true; app.emit('media:change'); app.settle();
+  app.emit('#next:click'); assert.equal(app.pending, 1);
+  app.step(); assert.equal(app.pending, 0);
+  assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
+});
