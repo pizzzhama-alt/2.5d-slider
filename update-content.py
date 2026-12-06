@@ -6,9 +6,10 @@ import json
 
 root = Path(__file__).resolve().parent
 content = root / 'content'
-files = sorted((content / 'slides').glob('*/*.png'))
+slides = content / 'slides'
+files = sorted([*slides.glob('*/*.webp'), *slides.glob('*/*-mask.png'), *slides.glob('*/*-relief.png')])
 data = {
-    path.relative_to(content).as_posix(): 'data:image/png;base64,' + base64.b64encode(path.read_bytes()).decode('ascii')
+    path.relative_to(content).as_posix(): f'data:image/{"webp" if path.suffix == ".webp" else "png"};base64,' + base64.b64encode(path.read_bytes()).decode('ascii')
     for path in files
 }
 (root / 'js' / 'content.js').write_text(

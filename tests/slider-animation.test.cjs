@@ -20,7 +20,7 @@ function setup() {
   const document = { hidden: false, querySelector: name => elements[name], addEventListener: (type, fn) => on(`document:${type}`, fn) };
   const media = { matches: false, addEventListener: (type, fn) => on(`media:${type}`, fn) };
   const context = { document, matchMedia: () => media, devicePixelRatio: 1, console, Map, Set, Math, Object, String, Float32Array, Uint32Array, Uint16Array, Uint8Array,
-    SLIDER_CONTENT: {}, getComputedStyle: () => ({ transform: 'none', height: '7', left: '0', top: '100' }),
+    SLIDER_CONTENT: {}, location: { protocol: 'file:' }, getComputedStyle: () => ({ transform: 'none', height: '7', left: '0', top: '100' }),
     DOMMatrix: class { constructor() { this.a = 1; this.b = 0; } },
     requestAnimationFrame: fn => { pending.set(++id, fn); return id; }, cancelAnimationFrame: key => pending.delete(key),
     addEventListener: (type, fn) => on(`window:${type}`, fn),

@@ -112,6 +112,9 @@ const slides = [
   { id: 'bomber', name: 'БОМБЕР', hook: [654, 32] }
 ];
 const slideIndexAt = index => ((index % slides.length) + slides.length) % slides.length;
+function contentPath(path) {
+  return location.protocol === 'file:' ? SLIDER_CONTENT[path] : `content/${path}`;
+}
 const itemAt = index => slides[slideIndexAt(index)].id;
 const nextIndex = (index, direction) => index + Math.sign(direction);
 const snapDrag = offset => Math.abs(offset) < .11 ? 0 : Math.sign(offset) * Math.max(1, Math.round(Math.abs(offset)));
@@ -181,7 +184,7 @@ function select(nextSelected) {
   const format = number => String(number).padStart(2, '0');
   document.querySelector('#product-name').textContent = name;
   document.querySelector('#counter').textContent = `${format(index + 1)} / ${format(slides.length)}`;
-  document.querySelector('#fallback-image').src = SLIDER_CONTENT[`slides/${id}/${id}.png`];
+  document.querySelector('#fallback-image').src = contentPath(`slides/${id}/${id}.webp`);
   requestDraw();
 }
 
@@ -401,9 +404,9 @@ function textureFor(gl, image, mipmap) {
 async function loadItem(gl, { id, hook }) {
   const base = `slides/${id}/${id}`;
   const [image, mask, depth] = await Promise.all([
-    loadImage(SLIDER_CONTENT[base + '.png']),
-    loadImage(SLIDER_CONTENT[base + '-mask.png']),
-    fetch(SLIDER_CONTENT[base + '-relief.png']).then(response => {
+    loadImage(contentPath(base + '.webp')),
+    loadImage(contentPath(base + '-mask.png')),
+    fetch(contentPath(base + '-relief.png')).then(response => {
       if (!response.ok) throw Error(`Не найдена карта рельефа ${id}`);
       return response.arrayBuffer();
     }).then(decodeDepth)

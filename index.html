@@ -14,12 +14,12 @@
     <header class="topline"><span>КОЛЛЕКЦИЯ / 01</span><span>STREET / FORM</span></header>
     <div class="rail" aria-hidden="true"></div>
     <canvas id="scene" aria-label="Одежда на вешалках. Перетаскивайте, чтобы переключить вещи."></canvas>
-    <div id="fallback" class="fallback" hidden><img id="fallback-image" src="content/slides/hoodie/hoodie.png" alt=""></div>
+    <div id="fallback" class="fallback" hidden><img id="fallback-image" src="content/slides/hoodie/hoodie.webp" alt=""></div>
     <div class="caption"><span class="eyebrow">НА КАЖДЫЙ ДЕНЬ / 001—004</span><h1>СВОЙ<br>РИТМ.</h1><p>Одежда для города и движения.</p></div>
     <div class="bottom"><div class="product"><span class="eyebrow">ВЫБРАННАЯ МОДЕЛЬ</span><strong id="product-name" aria-live="polite">ХУДИ</strong></div><div class="navigation"><span id="counter">01 / 04</span><button id="previous" aria-label="Предыдущая вещь">←</button><button id="next" aria-label="Следующая вещь">→</button></div></div>
     <p class="hint">ЛИСТАЙТЕ ИЛИ ПЕРЕТАСКИВАЙТЕ <span>↗</span></p>
   </main>
-  <script src="js/content.js"></script>
+  <script>if (location.protocol === 'file:') document.write('<script src="js/content.js"><\/script>');</script>
   <script src="js/slider.js"></script>
 </body>
 </html>
