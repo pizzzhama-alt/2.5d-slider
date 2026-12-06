@@ -210,51 +210,55 @@ document.addEventListener('keydown', event => {
   change(event.key === 'ArrowLeft' ? -1 : 1);
 });
 canvas.tabIndex = 0;
-canvas.addEventListener('pointerdown', event => {
-  if (!event.isPrimary || event.button !== 0 || drag) return;
-  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: null };
-  dragOffset = 0;
-  pointer = null;
-  requestDraw();
-  canvas.setPointerCapture(event.pointerId);
-});
+function attachPointerControls(surface) {
+  surface.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || drag) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: null };
+    dragOffset = 0;
+    pointer = null;
+    requestDraw();
+    surface.setPointerCapture(event.pointerId);
+  });
 
-canvas.addEventListener('pointermove', event => {
-  if (!drag) {
-    if (event.pointerType === 'mouse') {
-      pointer = { x: event.clientX, y: event.clientY };
+  surface.addEventListener('pointermove', event => {
+    if (!drag) {
+      if (event.pointerType === 'mouse') {
+        pointer = { x: event.clientX, y: event.clientY };
+        requestDraw();
+      }
+      return;
+    }
+
+    if (event.pointerId !== drag.id) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (drag.horizontal === null && Math.hypot(dx, dy) > 5) {
+      drag.horizontal = Math.abs(dx) > Math.abs(dy);
+    }
+    if (drag.horizontal) {
+      dragOffset = -dx / Math.max(140, surface.clientWidth * .18);
       requestDraw();
     }
-    return;
-  }
+  });
 
-  if (event.pointerId !== drag.id) return;
-  const dx = event.clientX - drag.x;
-  const dy = event.clientY - drag.y;
-  if (drag.horizontal === null && Math.hypot(dx, dy) > 5) {
-    drag.horizontal = Math.abs(dx) > Math.abs(dy);
-  }
-  if (drag.horizontal) {
-    dragOffset = -dx / Math.max(140, canvas.clientWidth * .18);
+  function endDrag(event) {
+    if (event.pointerId !== drag?.id) return;
+    if (event.type === 'pointerup') {
+      if (drag.horizontal) select(selected + snapDrag(dragOffset));
+      if (event.pointerType === 'mouse') pointer = { x: event.clientX, y: event.clientY };
+    }
+    drag = null;
+    dragOffset = 0;
     requestDraw();
   }
-});
 
-function endDrag(event) {
-  if (event.pointerId !== drag?.id) return;
-  if (event.type === 'pointerup') {
-    if (drag.horizontal) select(selected + snapDrag(dragOffset));
-    if (event.pointerType === 'mouse') pointer = { x: event.clientX, y: event.clientY };
-  }
-  drag = null;
-  dragOffset = 0;
-  requestDraw();
+  surface.addEventListener('pointerup', endDrag);
+  surface.addEventListener('pointercancel', endDrag);
+  surface.addEventListener('lostpointercapture', endDrag);
+  surface.addEventListener('pointerleave', () => { pointer = null; requestDraw(); });
 }
-
-canvas.addEventListener('pointerup', endDrag);
-canvas.addEventListener('pointercancel', endDrag);
-canvas.addEventListener('lostpointercapture', endDrag);
-canvas.addEventListener('pointerleave', () => { pointer = null; requestDraw(); });
+attachPointerControls(canvas);
+attachPointerControls(fallback);
 
 const vertex = `#version 300 es
 layout(location = 0) in vec3 point;

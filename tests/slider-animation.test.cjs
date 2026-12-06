@@ -15,7 +15,7 @@ function setup(options = {}) {
   }});
   function element(name) { return { clientWidth: 1000, clientHeight: 700, hidden: false, textContent: '', style: {},
     addEventListener(type, fn) { on(`${name}:${type}`, fn); }, setPointerCapture() {},
-    getBoundingClientRect() { return { left: 0, top: 0 }; }, getContext() { return gl; } }; }
+    getBoundingClientRect() { return { left: 0, top: 0 }; }, getContext() { return options.noWebgl ? null : gl; } }; }
   const elements = Object.fromEntries(['#scene', '.rail', '#fallback', '#fallback-image', '#product-name', '#counter', '#previous', '#next', '.hero'].map(name => [name, element(name)]));
   const document = { hidden: false, querySelector: name => elements[name], addEventListener: (type, fn) => on(`document:${type}`, fn) };
   const media = { matches: false, addEventListener: (type, fn) => on(`media:${type}`, fn) };
@@ -121,4 +121,32 @@ test('selection during startup keeps its own photo and loads before other queued
   assert.equal(loads[1].id, 'zip-up');
   loads[1].resolve(item); await ready(); app.step();
   assert.equal(app.elements['#fallback'].hidden, true);
+});
+
+test('drag switches items when WebGL is unavailable or lost', async () => {
+  for (const noWebgl of [true, false]) {
+    const app = setup({ noWebgl, console: { error() {} } });
+    await ready();
+    if (!noWebgl) app.emit('#scene:webglcontextlost');
+    assert.equal(app.elements['#scene'].hidden, true);
+    assert.equal(app.elements['#fallback'].hidden, false);
+    app.emit('#fallback:pointerdown', { isPrimary: true, button: 0, pointerId: 1, clientX: 500, clientY: 300 });
+    app.emit('#fallback:pointermove', { pointerId: 1, clientX: 250, clientY: 300 });
+    app.emit('#fallback:pointerup', { pointerId: 1, pointerType: 'touch', clientX: 250, clientY: 300 });
+    assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
+  }
+});
+
+test('fallback ignores vertical or cancelled gestures and keeps buttons usable', async () => {
+  const app = setup({ noWebgl: true, console: { error() {} } }); await ready();
+  app.emit('#fallback:pointerdown', { isPrimary: true, button: 0, pointerId: 1, clientX: 500, clientY: 300 });
+  app.emit('#fallback:pointermove', { pointerId: 1, clientX: 490, clientY: 550 });
+  app.emit('#fallback:pointerup', { pointerId: 1, pointerType: 'touch' });
+  assert.notEqual(app.elements['#product-name'].textContent, 'СВИТШОТ');
+  app.emit('#fallback:pointerdown', { isPrimary: true, button: 0, pointerId: 2, clientX: 500, clientY: 300 });
+  app.emit('#fallback:pointermove', { pointerId: 2, clientX: 250, clientY: 300 });
+  app.emit('#fallback:pointercancel', { pointerId: 2, pointerType: 'touch' });
+  assert.notEqual(app.elements['#product-name'].textContent, 'СВИТШОТ');
+  app.emit('#next:click');
+  assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
 });
