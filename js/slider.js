@@ -117,7 +117,6 @@ function contentPath(path) {
 }
 const itemAt = index => slides[slideIndexAt(index)].id;
 const nextIndex = (index, direction) => index + Math.sign(direction);
-const snapDrag = offset => Math.abs(offset) < .11 ? 0 : Math.sign(offset);
 
 function createWheelNavigator() {
   let lastTime = -Infinity;
@@ -178,7 +177,6 @@ const spring = () => ({ value: 0, speed: 0 });
 let selected = 0;
 let position = 0;
 let drag = null;
-let dragOffset = 0;
 let pointer = null;
 let requestDraw = () => {};
 let selectionChanged = () => {};
@@ -219,7 +217,6 @@ function attachPointerControls(surface) {
   surface.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || drag) return;
     drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: null };
-    dragOffset = 0;
     pointer = null;
     requestDraw();
     surface.setPointerCapture(event.pointerId);
@@ -240,20 +237,18 @@ function attachPointerControls(surface) {
     if (drag.horizontal === null && Math.hypot(dx, dy) > 5) {
       drag.horizontal = Math.abs(dx) > Math.abs(dy);
     }
-    if (drag.horizontal) {
-      dragOffset = clamp(-dx / Math.max(140, surface.clientWidth * .18), -1, 1);
-      requestDraw();
+    if (drag.horizontal && !drag.switched) {
+      drag.switched = true;
+      change(-Math.sign(dx));
     }
   });
 
   function endDrag(event) {
     if (event.pointerId !== drag?.id) return;
     if (event.type === 'pointerup') {
-      if (drag.horizontal) select(selected + snapDrag(dragOffset));
       if (event.pointerType === 'mouse') pointer = { x: event.clientX, y: event.clientY };
     }
     drag = null;
-    dragOffset = 0;
     requestDraw();
   }
 
@@ -540,7 +535,7 @@ async function start() {
     const reduced = reducedMotion.matches;
     const dt = clamp((time - (timeBefore ?? time - 16.67)) / 1000, .001, .034);
     timeBefore = time;
-    const target = selected + dragOffset;
+    const target = selected;
     const previousPosition = position;
     position = reduced ? target : position + (target - position) * (1 - Math.exp(-dt * (drag ? 23 : 8)));
     const velocity = (position - previousPosition) / dt;

@@ -99,6 +99,22 @@ test('a long drag moves only one slide and another drag works immediately', asyn
   }
 });
 
+test('a short horizontal movement switches immediately only once per press', async () => {
+  for (const surface of ['#scene', '#fallback']) {
+    const app = setup(); await ready();
+    app.emit(`${surface}:pointerdown`, { isPrimary: true, button: 0, pointerId: 1, clientX: 500, clientY: 300 });
+    app.emit(`${surface}:pointermove`, { pointerId: 1, clientX: 492, clientY: 300 });
+    assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
+    app.emit(`${surface}:pointermove`, { pointerId: 1, clientX: 100, clientY: 300 });
+    app.emit(`${surface}:pointermove`, { pointerId: 1, clientX: 700, clientY: 300 });
+    app.emit(`${surface}:pointerup`, { pointerId: 1, pointerType: 'touch', clientX: 700, clientY: 300 });
+    assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
+    app.emit(`${surface}:pointerdown`, { isPrimary: true, button: 0, pointerId: 2, clientX: 500, clientY: 300 });
+    app.emit(`${surface}:pointermove`, { pointerId: 2, clientX: 508, clientY: 300 });
+    assert.equal(app.elements['#product-name'].textContent, 'ХУДИ');
+  }
+});
+
 test('horizontal wheel steps work in both directions without a delay', async () => {
   const app = setup(); await ready();
   app.emit('.hero:wheel', { deltaX: 3, deltaY: 0, deltaMode: 1, timeStamp: 1000 });
@@ -183,7 +199,7 @@ test('fallback ignores vertical or cancelled gestures and keeps buttons usable',
   app.emit('#fallback:pointerup', { pointerId: 1, pointerType: 'touch' });
   assert.notEqual(app.elements['#product-name'].textContent, 'СВИТШОТ');
   app.emit('#fallback:pointerdown', { isPrimary: true, button: 0, pointerId: 2, clientX: 500, clientY: 300 });
-  app.emit('#fallback:pointermove', { pointerId: 2, clientX: 250, clientY: 300 });
+  app.emit('#fallback:pointermove', { pointerId: 2, clientX: 498, clientY: 300 });
   app.emit('#fallback:pointercancel', { pointerId: 2, pointerType: 'touch' });
   assert.notEqual(app.elements['#product-name'].textContent, 'СВИТШОТ');
   app.emit('#next:click');
