@@ -3,3 +3,7 @@
 .fallback{pointer-events:none}
 #scene[hidden]+.fallback{pointer-events:auto}
 .fallback:active{cursor:grabbing}
+
+.loading-screen{position:fixed;inset:0;z-index:100;background:#171715;display:grid;place-items:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s ease,visibility 0s linear .4s}
+.slider-loading .loading-screen{opacity:1;visibility:visible;pointer-events:auto;transition:none}
+@media(prefers-reduced-motion:reduce){.loading-screen{transition:none}}

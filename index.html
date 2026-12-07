@@ -5,9 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#171715">
   <title>Streetwear — 3D-слайдер</title>
+  <script>
+    document.documentElement.classList.add('slider-loading');
+    window.sliderLoadingDone = () => document.documentElement.classList.remove('slider-loading');
+    setTimeout(window.sliderLoadingDone, 1600);
+  </script>
   <link rel="stylesheet" href="css/slider.css">
 </head>
 <body>
+  <div class="loading-screen" aria-hidden="true"></div>
   <main class="hero" aria-label="Слайдер одежды">
     <div class="wall" aria-hidden="true"></div>
     <div class="grain" aria-hidden="true"></div>

@@ -45,3 +45,27 @@ test('offline bundle contains WebP photos and PNG relief with correct media type
     assert.ok(bundle.includes(`"slides/${id}/${id}-relief.png":"data:image/png;base64,`));
   }
 });
+
+test('loading screen is released after preparation or the 1.6 second deadline', () => {
+  const loader = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
+    .find(match => match[1].includes('sliderLoadingDone'));
+  assert.ok(loader, 'an early loading controller must exist');
+  const classes = new Set();
+  let deadline;
+  const context = {
+    document: { documentElement: { classList: {
+      add: value => classes.add(value),
+      remove: value => classes.delete(value)
+    } } },
+    setTimeout: (callback, delay) => { deadline = { callback, delay }; },
+    window: {}
+  };
+  vm.runInNewContext(loader[1], context);
+  assert.ok(classes.has('slider-loading'));
+  assert.equal(deadline.delay, 1600);
+  context.window.sliderLoadingDone();
+  assert.ok(!classes.has('slider-loading'));
+  classes.add('slider-loading');
+  deadline.callback();
+  assert.ok(!classes.has('slider-loading'));
+});

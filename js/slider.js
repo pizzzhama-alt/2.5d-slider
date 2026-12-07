@@ -491,6 +491,7 @@ async function start() {
     if (contextLost) return;
     requestDraw();
     if (remaining.size) setTimeout(loadNext, 0);
+    else requestAnimationFrame(() => window.sliderLoadingDone?.());
   }
 
   requestDraw = () => {
@@ -635,5 +636,6 @@ start().catch(error => {
   console.error(error);
   canvas.hidden = true;
   fallback.hidden = false;
+  window.sliderLoadingDone?.();
 });
 })();
