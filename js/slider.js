@@ -109,7 +109,12 @@ const slides = [
   { id: 'hoodie', name: 'ХУДИ', hook: [509, 113] },
   { id: 'crewneck', name: 'СВИТШОТ', hook: [596, 62] },
   { id: 'zip-up', name: 'ТОЛСТОВКА НА МОЛНИИ', hook: [652, 40] },
-  { id: 'bomber', name: 'БОМБЕР', hook: [654, 32] }
+  { id: 'bomber', name: 'БОМБЕР', hook: [654, 32] },
+  { id: 'black-sweatshirt', name: 'СВИТШОТ', hook: [648, 50] },
+  { id: 'brown-sweatshirt', name: 'СВИТШОТ', hook: [648, 50] },
+  { id: 'coral-zip', name: 'ТОЛСТОВКА НА МОЛНИИ', hook: [648, 50] },
+  { id: 'gray-hoodie', name: 'ХУДИ', hook: [648, 50] },
+  { id: 'white-zip-hoodie', name: 'ТОЛСТОВКА НА МОЛНИИ', hook: [560, 116] }
 ];
 const slideIndexAt = index => ((index % slides.length) + slides.length) % slides.length;
 function contentPath(path) {
