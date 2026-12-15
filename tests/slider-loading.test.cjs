@@ -20,7 +20,7 @@ test('embedded content is loaded only for local file access', () => {
 test('resource paths use embedded data locally and individual files on a server', () => {
   const match = source.match(/function contentPath\(path\) \{[\s\S]*?\n\}/);
   assert.ok(match, 'content path resolver must exist');
-  const path = 'slides/hoodie/hoodie-relief.png';
+  const path = 'slides/black-sweatshirt/black-sweatshirt-relief.png';
   for (const [protocol, expected] of [['file:', 'data:image/png;base64,test'], ['http:', `content/${path}`], ['https:', `content/${path}`]]) {
     const resolve = vm.runInNewContext(`(${match[0]})`, { location: { protocol }, SLIDER_CONTENT: { [path]: 'data:image/png;base64,test' } });
     assert.equal(resolve(path), expected, protocol);
@@ -30,8 +30,8 @@ test('resource paths use embedded data locally and individual files on a server'
 test('photo assets use WebP while 16-bit relief remains PNG', () => {
   assert.match(source, /contentPath\(base \+ '\.webp'\)/);
   assert.match(source, /contentPath\(base \+ '-relief\.png'\)/);
-  assert.match(html, /content\/slides\/hoodie\/hoodie\.webp/);
-  for (const id of ['hoodie', 'crewneck', 'zip-up', 'bomber']) {
+  assert.match(html, /content\/slides\/black-sweatshirt\/black-sweatshirt\.webp/);
+  for (const id of ['black-sweatshirt', 'brown-sweatshirt', 'coral-zip', 'gray-hoodie']) {
     const bytes = fs.readFileSync(`content/slides/${id}/${id}.webp`);
     assert.equal(bytes.toString('ascii', 0, 4), 'RIFF');
     assert.equal(bytes.toString('ascii', 8, 12), 'WEBP');
@@ -40,7 +40,7 @@ test('photo assets use WebP while 16-bit relief remains PNG', () => {
 
 test('offline bundle contains WebP photos and PNG relief with correct media types', () => {
   const bundle = fs.readFileSync('js/content.js', 'utf8');
-  for (const id of ['hoodie', 'crewneck', 'zip-up', 'bomber']) {
+  for (const id of ['black-sweatshirt', 'brown-sweatshirt', 'coral-zip', 'gray-hoodie']) {
     assert.ok(bundle.includes(`"slides/${id}/${id}.webp":"data:image/webp;base64,`));
     assert.ok(bundle.includes(`"slides/${id}/${id}-relief.png":"data:image/png;base64,`));
   }

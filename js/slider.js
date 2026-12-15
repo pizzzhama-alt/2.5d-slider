@@ -106,15 +106,14 @@ function buildMesh({ width, height, depth }, step = 6) {
 
 // Hook coordinates mark where the rail crosses the upper curve in each source photo.
 const slides = [
-  { id: 'hoodie', name: 'ХУДИ', hook: [509, 113] },
-  { id: 'crewneck', name: 'СВИТШОТ', hook: [596, 62] },
-  { id: 'zip-up', name: 'ТОЛСТОВКА НА МОЛНИИ', hook: [652, 40] },
-  { id: 'bomber', name: 'БОМБЕР', hook: [654, 32] },
-  { id: 'black-sweatshirt', name: 'СВИТШОТ', hook: [648, 50] },
-  { id: 'brown-sweatshirt', name: 'СВИТШОТ', hook: [648, 50] },
-  { id: 'coral-zip', name: 'ТОЛСТОВКА НА МОЛНИИ', hook: [648, 50] },
-  { id: 'gray-hoodie', name: 'ХУДИ', hook: [648, 50] },
-  { id: 'white-zip-hoodie', name: 'ТОЛСТОВКА НА МОЛНИИ', hook: [560, 116] }
+  { id: 'black-sweatshirt', name: 'СВИТШОТ', hook: [620, 60] },
+  { id: 'brown-sweatshirt', name: 'СВИТШОТ', hook: [620, 60] },
+  { id: 'coral-zip', name: 'ТОЛСТОВКА НА МОЛНИИ', hook: [620, 60] },
+  { id: 'gray-hoodie', name: 'ХУДИ', hook: [620, 60] },
+  { id: 'white-zip-hoodie', name: 'ТОЛСТОВКА НА МОЛНИИ', hook: [532, 125] },
+  { id: 'black-hoodie', name: 'ХУДИ', hook: [620, 55] },
+  { id: 'black-jacket', name: 'КУРТКА', hook: [511, 37] },
+  { id: 'blue-sweater', name: 'СВИТЕР', hook: [511, 37] }
 ];
 const slideIndexAt = index => ((index % slides.length) + slides.length) % slides.length;
 function contentPath(path) {

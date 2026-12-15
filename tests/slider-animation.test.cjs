@@ -75,7 +75,7 @@ test('keyboard, wheel and drag wake the scene and update selection', async () =>
   app.emit('#scene:pointermove', { pointerId: 1, clientX: 250, clientY: 300 });
   assert.equal(app.pending, 1);
   app.emit('#scene:pointerup', { pointerId: 1, pointerType: 'touch', clientX: 250, clientY: 300 });
-  assert.equal(app.elements['#product-name'].textContent, 'БОМБЕР');
+  assert.equal(app.elements['#product-name'].textContent, 'ХУДИ');
   app.settle(); assert.equal(app.pending, 0);
 });
 
@@ -111,7 +111,7 @@ test('a short horizontal movement switches immediately only once per press', asy
     assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
     app.emit(`${surface}:pointerdown`, { isPrimary: true, button: 0, pointerId: 2, clientX: 500, clientY: 300 });
     app.emit(`${surface}:pointermove`, { pointerId: 2, clientX: 508, clientY: 300 });
-    assert.equal(app.elements['#product-name'].textContent, 'ХУДИ');
+    assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
   }
 });
 
@@ -120,7 +120,7 @@ test('horizontal wheel steps work in both directions without a delay', async () 
   app.emit('.hero:wheel', { deltaX: 3, deltaY: 0, deltaMode: 1, timeStamp: 1000 });
   assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
   app.emit('.hero:wheel', { deltaX: -3, deltaY: 0, deltaMode: 1, timeStamp: 1050 });
-  assert.equal(app.elements['#product-name'].textContent, 'ХУДИ');
+  assert.equal(app.elements['#product-name'].textContent, 'СВИТШОТ');
 });
 
 test('vertical wheel movement does not switch slides or block scrolling', async () => {
@@ -147,7 +147,7 @@ test('first item draws without waiting for other items, and selection prioritize
   const item = { vao: {}, count: 6, photo: {}, mask: {}, aspect: 1, hook: [.5, .1], silhouette: { span: 1, width: 1, height: 1, data: [0, 0, 0, 255] } };
   const app = setup({ console: { error() {} }, loadItem: slide => new Promise((resolve, reject) => loads.push({ id: slide.id, resolve, reject })) });
   await ready();
-  assert.deepEqual(loads.map(x => x.id), ['hoodie']);
+  assert.deepEqual(loads.map(x => x.id), ['black-sweatshirt']);
   loads[0].resolve(item); await ready();
   app.step(); assert.ok(app.draws > 0, 'first item should render before other items finish');
   assert.equal(app.elements['#fallback'].hidden, true);
@@ -155,7 +155,7 @@ test('first item draws without waiting for other items, and selection prioritize
   app.step();
   assert.equal(app.elements['#fallback'].hidden, false, 'selected unloaded item should use photo');
   await new Promise(resolve => setTimeout(resolve, 10));
-  assert.equal(loads[1].id, 'crewneck');
+  assert.equal(loads[1].id, 'brown-sweatshirt');
   loads[1].reject(new Error('missing item')); await ready();
   app.step();
   assert.equal(app.elements['#fallback'].hidden, false, 'failed item should keep photo');
@@ -173,7 +173,7 @@ test('selection during startup keeps its own photo and loads before other queued
   loads[0].resolve(item); await ready(); app.step();
   assert.equal(app.elements['#fallback'].hidden, false);
   await new Promise(resolve => setTimeout(resolve, 10));
-  assert.equal(loads[1].id, 'zip-up');
+  assert.equal(loads[1].id, 'coral-zip');
   loads[1].resolve(item); await ready(); app.step();
   assert.equal(app.elements['#fallback'].hidden, true);
 });
