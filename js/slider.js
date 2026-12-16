@@ -106,14 +106,14 @@ function buildMesh({ width, height, depth }, step = 6) {
 
 // Hook coordinates mark where the rail crosses the upper curve in each source photo.
 const slides = [
-  { id: 'black-sweatshirt', name: 'СВИТШОТ', hook: [620, 60] },
-  { id: 'brown-sweatshirt', name: 'СВИТШОТ', hook: [620, 60] },
-  { id: 'coral-zip', name: 'ТОЛСТОВКА НА МОЛНИИ', hook: [620, 60] },
-  { id: 'gray-hoodie', name: 'ХУДИ', hook: [620, 60] },
-  { id: 'white-zip-hoodie', name: 'ТОЛСТОВКА НА МОЛНИИ', hook: [532, 125] },
-  { id: 'black-hoodie', name: 'ХУДИ', hook: [620, 55] },
-  { id: 'black-jacket', name: 'КУРТКА', hook: [511, 37] },
-  { id: 'blue-sweater', name: 'СВИТЕР', hook: [511, 37] }
+  { id: 'black-sweatshirt', url: 'https://znwr.by/product/2845-4-2/sweatshirt-ark/', name: 'ARK - СВИТШОТ', price: '280 BYN', hook: [620, 60] },
+  { id: 'brown-sweatshirt', url: 'https://znwr.by/product/2408-4-613/longsleeve-star/', name: 'ЗВЕЗДА - ЛОНГСЛИВ', price: '340 BYN', hook: [620, 60] },
+  { id: 'coral-zip', url: 'https://znwr.by/product/1750-4-673/sweatshirt-buzz/', name: 'BUZZ LIGHTYEAR - СВИТШОТ', price: '480 BYN', hook: [620, 60] },
+  { id: 'gray-hoodie', url: 'https://znwr.by/product/2861-4-685/hoodie-snegurochka/', name: 'СНЕГУРОЧКА - ХУДИ', price: '390 BYN', hook: [620, 60] },
+  { id: 'white-zip-hoodie', url: 'https://znwr.by/product/1823-4-3/hoodie-shell/', name: 'SHELL - ХУДИ', price: '1 200 BYN', hook: [532, 125] },
+  { id: 'black-hoodie', url: 'https://znwr.by/product/2844-4-2/hoodie-arkmini/', name: 'ARK MINI - ХУДИ', price: '360 BYN', hook: [620, 55] },
+  { id: 'black-jacket', url: 'https://znwr.by/product/2345-11-2/windbreaker-white-noise/', name: 'БЕЛЫЙ ШУМ - ВЕТРОВКА', price: '690 BYN', hook: [511, 37] },
+  { id: 'blue-sweater', url: 'https://znwr.by/product/2858-7-784/sweater-lyubov-moya/', name: 'ЛЮБОВЬ МОЯ - СВИТЕР', price: '840 BYN', hook: [511, 37] }
 ];
 const slideIndexAt = index => ((index % slides.length) + slides.length) % slides.length;
 function contentPath(path) {
@@ -182,16 +182,58 @@ let selected = 0;
 let position = 0;
 let drag = null;
 let pointer = null;
+let hitItems = [];
+function productAt(surface, x, y) {
+  if (surface === fallback) {
+    const image = document.querySelector('#fallback-image');
+    const box = image.getBoundingClientRect();
+    return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom ? slides[slideIndexAt(selected)] : null;
+  }
+  const box = canvas.getBoundingClientRect();
+  for (let i = hitItems.length - 1; i >= 0; i--) {
+    const hit = hitItems[i];
+    if (hoveredPhotoU(hit.item, hit.geometry, box, hit.roll, { x, y }) !== null) return slides[slideIndexAt(hit.index)];
+  }
+  return null;
+}
 let requestDraw = () => {};
 let selectionChanged = () => {};
+
+let textTransition = 0;
+let textAnimations = [];
+function updateSlideText(name, price, counter) {
+  const elements = [document.querySelector('#product-name'), document.querySelector('#product-price'), document.querySelector('#counter')];
+  const values = [name, price || '', counter];
+  const version = ++textTransition;
+  textAnimations.forEach(animation => animation.cancel());
+  textAnimations = [];
+  const update = () => elements.forEach((element, index) => { if (element) element.textContent = values[index]; });
+  if (reducedMotion.matches || elements.some(element => element && typeof element.animate !== 'function')) {
+    update();
+    return;
+  }
+  const visible = elements.filter(Boolean);
+  textAnimations = visible.map(element => element.animate(
+    [{ opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-5px)' }],
+    { duration: 180, easing: 'ease-in', fill: 'forwards' }
+  ));
+  Promise.all(textAnimations.map(animation => animation.finished)).then(() => {
+    if (version !== textTransition) return;
+    update();
+    textAnimations.forEach(animation => animation.cancel());
+    textAnimations = visible.map((element, index) => element.animate(
+      [{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'translateY(0)' }],
+      { duration: 440, delay: index * 35, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'backwards' }
+    ));
+  }).catch(() => {});
+}
 
 function select(nextSelected) {
   selected = nextSelected;
   const index = slideIndexAt(selected);
-  const { id, name } = slides[index];
+  const { id, name, price } = slides[index];
   const format = number => String(number).padStart(2, '0');
-  document.querySelector('#product-name').textContent = name;
-  document.querySelector('#counter').textContent = `${format(index + 1)} / ${format(slides.length)}`;
+  updateSlideText(name, price, `${format(index + 1)} / ${format(slides.length)}`);
   document.querySelector('#fallback-image').src = contentPath(`slides/${id}/${id}.webp`);
   selectionChanged();
   requestDraw();
@@ -220,7 +262,7 @@ canvas.tabIndex = 0;
 function attachPointerControls(surface) {
   surface.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0 || drag) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: null };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, horizontal: null, product: productAt(surface, event.clientX, event.clientY) };
     pointer = null;
     requestDraw();
     surface.setPointerCapture(event.pointerId);
@@ -230,6 +272,7 @@ function attachPointerControls(surface) {
     if (!drag) {
       if (event.pointerType === 'mouse') {
         pointer = { x: event.clientX, y: event.clientY };
+        surface.style.cursor = productAt(surface, event.clientX, event.clientY) ? 'pointer' : 'grab';
         requestDraw();
       }
       return;
@@ -251,6 +294,10 @@ function attachPointerControls(surface) {
     if (event.pointerId !== drag?.id) return;
     if (event.type === 'pointerup') {
       if (event.pointerType === 'mouse') pointer = { x: event.clientX, y: event.clientY };
+      const product = productAt(surface, event.clientX, event.clientY);
+      if (drag.product && product === drag.product && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 5) {
+        window.location.assign(product.url);
+      }
     }
     drag = null;
     requestDraw();
@@ -442,9 +489,9 @@ async function loadItem(gl, { id, hook }) {
   };
 }
 
-function hoveredPhotoU(item, geometry, box, roll) {
-  const x = pointer.x - box.left - geometry.x;
-  const y = pointer.y - box.top - geometry.y;
+function hoveredPhotoU(item, geometry, box, roll, point = pointer) {
+  const x = point.x - box.left - geometry.x;
+  const y = point.y - box.top - geometry.y;
   const u = item.hook[0] + (x * Math.cos(roll) + y * Math.sin(roll)) / geometry.width;
   const v = item.hook[1] + (y * Math.cos(roll) - x * Math.sin(roll)) / geometry.height;
   const { data, width, height } = item.silhouette;
@@ -547,6 +594,7 @@ async function start() {
     pace += (velocity - pace) * (1 - Math.exp(-dt * 10));
     const box = pointer && !drag && !reduced ? canvas.getBoundingClientRect() : null;
     const currentItems = new Set();
+    const nextHitItems = [];
     let moving = !reduced && (Math.abs(target - position) > .0001 || Math.abs(pace) > .001);
 
     for (let index = Math.floor(position) + 9; index >= Math.floor(position) - 1; index--) {
@@ -591,6 +639,7 @@ async function start() {
         }
       }
 
+      nextHitItems.push({ index, item, geometry, roll: state.roll.value });
       gl.uniform2f(loc.anchor, geometry.x, geometry.y);
       gl.uniform2fv(loc.hook, item.hook);
       gl.uniform2f(loc.dimensions, geometry.width, height);
@@ -606,6 +655,7 @@ async function start() {
       gl.bindTexture(gl.TEXTURE_2D, item.mask);
       gl.drawElements(gl.TRIANGLES, item.count, gl.UNSIGNED_INT, 0);
     }
+    hitItems = nextHitItems;
     for (const index of motion.keys()) {
       if (!currentItems.has(index)) motion.delete(index);
     }
