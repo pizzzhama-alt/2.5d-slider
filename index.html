@@ -7,13 +7,14 @@
   <title>Streetwear — 3D-слайдер</title>
   <script>
     document.documentElement.classList.add('slider-loading');
-    window.sliderLoadingDone = () => document.documentElement.classList.remove('slider-loading');
-    setTimeout(window.sliderLoadingDone, 1600);
   </script>
   <link rel="stylesheet" href="css/slider.css">
 </head>
 <body>
-  <div class="loading-screen" aria-hidden="true"></div>
+  <div class="loading-screen" role="status" aria-label="Загрузка слайдера">
+    <div class="loading-logo"><img src="image/ZNWR.svg" alt="ZNWR"></div>
+    <div class="loading-track" aria-hidden="true"><div class="loading-progress"></div></div>
+  </div>
   <main class="hero" aria-label="Слайдер одежды">
     <div class="wall" aria-hidden="true"></div>
     <div class="grain" aria-hidden="true"></div>
@@ -26,6 +27,7 @@
     <p class="hint">ЛИСТАЙТЕ, ЧТОБЫ ПОСМОТРЕТЬ</p>
   </main>
   <script>if (location.protocol === 'file:') document.write('<script src="js/content.js"><\/script>');</script>
-  <script src="js/slider.js"></script>
+  <script src="js/preloader.js"></script>
+  <script src="js/slider.js" onerror="window.sliderLoadingDone()"></script>
 </body>
 </html>

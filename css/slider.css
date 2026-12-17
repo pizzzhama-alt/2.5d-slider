@@ -4,9 +4,16 @@
 #scene[hidden]+.fallback{pointer-events:auto}
 .fallback:active{cursor:grabbing}
 
-.loading-screen{position:fixed;inset:0;z-index:100;background:#171715;display:grid;place-items:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .4s ease,visibility 0s linear .4s}
-.slider-loading .loading-screen{opacity:1;visibility:visible;pointer-events:auto;transition:none}
-@media(prefers-reduced-motion:reduce){.loading-screen{transition:none}}
+.loading-screen{position:fixed;inset:0;z-index:100;background:#0b0f14;display:grid;place-items:center;visibility:hidden;pointer-events:none;transform:translateY(-101%)}
+.slider-loading .loading-screen{visibility:visible;pointer-events:auto;transform:translateY(0)}
+.loading-logo{width:min(240px,70vw);overflow:hidden}
+.loading-logo img{display:block;width:100%;height:auto;animation:loading-logo-in 650ms cubic-bezier(.22,1,.36,1) 120ms both}
+.loading-track{position:absolute;bottom:0;left:0;width:100%;height:4px;background:rgba(242,244,250,.14);transition:opacity 250ms ease}
+.loading-progress{width:100%;height:100%;background:#94aaff;transform:scaleX(0);transform-origin:left;transition:transform 300ms ease}
+.loading-finished .loading-track{opacity:0}
+.loading-finished .loading-screen{transform:translateY(-101%);transition:transform 900ms cubic-bezier(.76,0,.24,1),visibility 0s linear 900ms}
+@keyframes loading-logo-in{from{transform:translateY(115%);opacity:0}to{transform:translateY(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){.loading-logo img{animation:none}.loading-progress,.loading-track,.loading-finished .loading-screen{transition:none}}
 
 /* Typography and controls from the ZNWR layout. */
 @font-face{font-family:'Inter Tight';src:url('../content/fonts/InterTight-Regular.ttf') format('truetype');font-style:normal;font-weight:400;font-display:swap}

@@ -540,6 +540,7 @@ async function start() {
       console.error(`Не удалось подготовить ${id}:`, error);
     }
     if (contextLost) return;
+    window.sliderLoadingProgress?.((slides.length - remaining.size) / slides.length);
     requestDraw();
     if (remaining.size) setTimeout(loadNext, 0);
     else requestAnimationFrame(() => window.sliderLoadingDone?.());
@@ -682,6 +683,7 @@ async function start() {
     cancelAnimationFrame(frame);
     canvas.hidden = true;
     fallback.hidden = false;
+    window.sliderLoadingDone?.();
   });
   loadNext();
 }

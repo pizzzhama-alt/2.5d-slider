@@ -46,26 +46,30 @@ test('offline bundle contains WebP photos and PNG relief with correct media type
   }
 });
 
-test('loading screen is released after preparation or the 1.6 second deadline', () => {
-  const loader = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
-    .find(match => match[1].includes('sliderLoadingDone'));
-  assert.ok(loader, 'an early loading controller must exist');
-  const classes = new Set();
-  let deadline;
+test('preloader waits for completion and reports actual slide progress', () => {
+  const loader = fs.readFileSync('js/preloader.js', 'utf8');
+  const classes = new Set(['slider-loading']);
+  const timers = [];
+  const bar = { style: {} };
+  const screen = { remove() { this.removed = true; } };
   const context = {
     document: { documentElement: { classList: {
       add: value => classes.add(value),
-      remove: value => classes.delete(value)
-    } } },
-    setTimeout: (callback, delay) => { deadline = { callback, delay }; },
-    window: {}
+      remove: (...values) => values.forEach(value => classes.delete(value))
+    } }, querySelector: selector => selector === '.loading-progress' ? bar : screen },
+    setTimeout: callback => { timers.push(callback); return timers.length; },
+    clearTimeout: () => {}, matchMedia: () => ({ matches: false }),
+    performance: { now: () => 2000 }, window: {}
   };
-  vm.runInNewContext(loader[1], context);
-  assert.ok(classes.has('slider-loading'));
-  assert.equal(deadline.delay, 1600);
+  vm.runInNewContext(loader, context);
+  context.window.sliderLoadingProgress(0.5);
+  while (timers.length) timers.shift()();
+  assert.ok(classes.has('slider-loading'), 'loading must not finish on a timer alone');
+  assert.equal(bar.style.transform, 'scaleX(0.5)');
   context.window.sliderLoadingDone();
+  while (timers.length) timers.shift()();
   assert.ok(!classes.has('slider-loading'));
-  classes.add('slider-loading');
-  deadline.callback();
-  assert.ok(!classes.has('slider-loading'));
+  assert.ok(screen.removed);
+  assert.match(source, /sliderLoadingProgress\?\.\(\(slides\.length - remaining\.size\) \/ slides\.length\)/);
+  assert.match(source, /else requestAnimationFrame\(\(\) => window\.sliderLoadingDone\?\.\(\)\)/);
 });
